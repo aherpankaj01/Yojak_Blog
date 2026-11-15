@@ -68,7 +68,7 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public List<NotificationResponse> getNotifications(String userEmail) {
         User user = getUser(userEmail);
-        return notificationRepository.findTop50ByRecipientIdOrderByCreatedAtDesc(user.getId())
+        return notificationRepository.findTop50ByRecipientIdAndSeenFalseOrderByCreatedAtDesc(user.getId())
                 .stream()
                 .map(this::toResponse)
                 .toList();

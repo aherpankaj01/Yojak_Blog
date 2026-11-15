@@ -19,6 +19,8 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 
     long countByRecipientIdAndSeenFalse(UUID recipientId);
 
+    List<Notification> findTop50ByRecipientIdAndSeenFalseOrderByCreatedAtDesc(UUID recipientId);
+
     Optional<Notification> findByIdAndRecipientId(UUID id, UUID recipientId);
 
     boolean existsByRecipientIdAndActorIdAndTypeAndPostSlug(UUID recipientId, UUID actorId,

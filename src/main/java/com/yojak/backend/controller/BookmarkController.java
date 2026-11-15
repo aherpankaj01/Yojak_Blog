@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.yojak.backend.dto.PagedResponse;
 
 import java.util.List;
 
@@ -34,5 +35,14 @@ public class BookmarkController {
     @GetMapping("/api/bookmarks")
     public ResponseEntity<List<PostResponse>> savedPosts(Authentication authentication) {
         return ResponseEntity.ok(bookmarkService.getSavedPosts(authentication.getName()));
+    }
+
+    @GetMapping("/api/bookmarks/paged")
+    public ResponseEntity<PagedResponse<PostResponse>> savedPostsPaged(
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "8") int size,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                bookmarkService.getSavedPostsPaged(authentication.getName(), page, size));
     }
 }
