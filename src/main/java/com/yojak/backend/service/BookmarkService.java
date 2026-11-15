@@ -32,7 +32,6 @@ public class BookmarkService {
             throw new IllegalArgumentException("Post not found");
         }
 
-        // Duplicate prevention: app-level check, backed by the DB unique constraint.
         if (!bookmarkRepository.existsByPostSlugAndUserId(postSlug, user.getId())) {
             try {
                 Bookmark bookmark = new Bookmark();
@@ -40,7 +39,6 @@ public class BookmarkService {
                 bookmark.setUser(user);
                 bookmarkRepository.save(bookmark);
             } catch (DataIntegrityViolationException ignored) {
-                // A concurrent request already saved it - the end state is the same.
             }
         }
         return new BookmarkResponse(true);
@@ -61,10 +59,7 @@ public class BookmarkService {
 
     public List<PostResponse> getSavedPosts(String userEmail) {
         User user = findUser(userEmail);
-        return bookmarkRepository.findSavedPosts(user.getId())
-                .stream()
-                .map(postService::toResponse)
-                .toList();
+        return postService.toResponses(bookmarkRepository.findSavedPosts(user.getId()));
     }
 
     private User findUser(String email) {

@@ -1,5 +1,6 @@
 package com.yojak.backend.service;
 
+import com.yojak.backend.dto.PagedResponse;
 import com.yojak.backend.dto.PostRequest;
 import com.yojak.backend.dto.PostResponse;
 import com.yojak.backend.entity.Post;
@@ -9,15 +10,16 @@ import com.yojak.backend.repository.LikeRepository;
 import com.yojak.backend.repository.PostRepository;
 import com.yojak.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import java.util.UUID;
-import java.util.List;
-import com.yojak.backend.dto.PagedResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -99,7 +101,7 @@ public class PostService {
             posts = posts.stream().limit(limit).toList();
         }
 
-        return posts.stream().map(this::toResponse).toList();
+        return toResponses(posts);
     }
 
     public PagedResponse<PostResponse> getPostsPaged(String status, int page, int size) {
@@ -115,7 +117,7 @@ public class PostService {
         Page<Post> result = postRepository.findByStatus(status, pageable);
 
         return new PagedResponse<>(
-                result.getContent().stream().map(this::toResponse).toList(),
+                toResponses(result.getContent()),
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements(),
@@ -145,24 +147,49 @@ public class PostService {
             posts = postRepository.findByUserIdOrderByCreatedAtDesc(userId);
         }
 
-        return posts.stream().map(this::toResponse).toList();
+        return toResponses(posts);
     }
 
     public List<PostResponse> searchPosts(String query) {
-        return postRepository
-                .findTop20ByStatusAndTitleContainingIgnoreCaseOrderByCreatedAtDesc("active", query)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return toResponses(
+                postRepository.findTop20ByStatusAndTitleContainingIgnoreCaseOrderByCreatedAtDesc("active", query)
+        );
     }
 
 
-
     public PostResponse toResponse(Post post) {
-
         long likeCount = likeRepository.countByPostSlug(post.getSlug());
         long commentCount = commentRepository.countByPostSlug(post.getSlug());
+        return buildResponse(post, likeCount, commentCount);
+    }
 
+    public List<PostResponse> toResponses(List<Post> posts) {
+        if (posts.isEmpty()) {
+            return List.of();
+        }
+
+        List<String> slugs = posts.stream().map(Post::getSlug).toList();
+
+        Map<String, Long> likeCounts = toCountMap(likeRepository.countGroupedByPostSlugs(slugs));
+        Map<String, Long> commentCounts = toCountMap(commentRepository.countGroupedByPostSlugs(slugs));
+
+        return posts.stream()
+                .map(p -> buildResponse(
+                        p,
+                        likeCounts.getOrDefault(p.getSlug(), 0L),
+                        commentCounts.getOrDefault(p.getSlug(), 0L)))
+                .toList();
+    }
+
+    private Map<String, Long> toCountMap(List<Object[]> rows) {
+        Map<String, Long> map = new HashMap<>();
+        for (Object[] row : rows) {
+            map.put((String) row[0], ((Number) row[1]).longValue());
+        }
+        return map;
+    }
+
+    private PostResponse buildResponse(Post post, long likeCount, long commentCount) {
         User author = post.getUser();
 
         return new PostResponse(
@@ -183,7 +210,4 @@ public class PostService {
                 commentCount
         );
     }
-
-
-
 }
