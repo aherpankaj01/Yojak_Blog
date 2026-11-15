@@ -12,6 +12,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.UUID;
 import java.util.List;
+import com.yojak.backend.dto.PagedResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 
 @Service
 @RequiredArgsConstructor
@@ -73,6 +79,10 @@ public class PostService {
     }
 
     public List<PostResponse> getPosts(String status, String sortBy) {
+        return getPosts(status, sortBy, null);
+    }
+
+    public List<PostResponse> getPosts(String status, String sortBy, Integer limit) {
         List<Post> posts;
 
         if (status == null) {
@@ -85,7 +95,34 @@ public class PostService {
             posts = postRepository.findByStatusOrderByCreatedAtDesc(status);
         }
 
+        if (limit != null && limit > 0) {
+            posts = posts.stream().limit(limit).toList();
+        }
+
         return posts.stream().map(this::toResponse).toList();
+    }
+
+    public PagedResponse<PostResponse> getPostsPaged(String status, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 50);
+
+        Pageable pageable = PageRequest.of(
+                safePage,
+                safeSize,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("slug"))
+        );
+
+        Page<Post> result = postRepository.findByStatus(status, pageable);
+
+        return new PagedResponse<>(
+                result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages(),
+                result.hasNext(),
+                result.hasPrevious()
+        );
     }
 
     private void assertOwnership(Post post, String userEmail) {

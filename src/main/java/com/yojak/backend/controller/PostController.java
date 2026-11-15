@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
+import com.yojak.backend.dto.PagedResponse;
 
 import java.util.List;
 
@@ -50,8 +51,17 @@ public class PostController {
     @GetMapping
     public ResponseEntity<List<PostResponse>> getPosts(
             @RequestParam(required = false) String status,
-            @RequestParam(required = false, defaultValue = "recent") String sortBy) {
-        return ResponseEntity.ok(postService.getPosts(status, sortBy));
+            @RequestParam(required = false, defaultValue = "recent") String sortBy,
+            @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok(postService.getPosts(status, sortBy, limit));
+    }
+
+    @GetMapping("/paged")
+    public ResponseEntity<PagedResponse<PostResponse>> getPostsPaged(
+            @RequestParam(required = false, defaultValue = "active") String status,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "8") int size) {
+        return ResponseEntity.ok(postService.getPostsPaged(status, page, size));
     }
 
 }
