@@ -38,6 +38,15 @@ public class User {
 
     private String avatar;
 
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts = 0;
+
+    @Column(name = "lockout_count", nullable = false)
+    private int lockoutCount = 0;
+
+    @Column(name = "lockout_until")
+    private LocalDateTime lockoutUntil;
+
     @PrePersist
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();

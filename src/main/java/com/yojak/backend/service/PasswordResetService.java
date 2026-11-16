@@ -100,6 +100,9 @@ public class PasswordResetService {
                         "This reset link is invalid or has already been used."));
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setFailedLoginAttempts(0);
+        user.setLockoutCount(0);
+        user.setLockoutUntil(null);
         userRepository.save(user);
 
         tokenRepository.deleteByUserId(user.getId());
