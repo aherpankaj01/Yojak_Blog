@@ -74,9 +74,14 @@ public class PostService {
         postRepository.delete(post);
     }
 
-    public PostResponse getPost(String slug) {
+    public PostResponse getPost(String slug, String viewerEmail) {
         Post post = postRepository.findBySlug(slug)
                 .orElseThrow(() -> new IllegalArgumentException("Post not found"));
+
+        if (!"active".equals(post.getStatus()) && !isOwner(post.getUser().getId(), viewerEmail)) {
+            throw new IllegalArgumentException("Post not found");
+        }
+
         return toResponse(post);
     }
 
@@ -85,16 +90,15 @@ public class PostService {
     }
 
     public List<PostResponse> getPosts(String status, String sortBy, Integer limit) {
+        String visibleStatus = "active";
         List<Post> posts;
 
-        if (status == null) {
-            posts = postRepository.findAll();
-        } else if ("most_liked".equals(sortBy)) {
-            posts = postRepository.findByStatusOrderByLikeCountDesc(status);
+        if ("most_liked".equals(sortBy)) {
+            posts = postRepository.findByStatusOrderByLikeCountDesc(visibleStatus);
         } else if ("most_commented".equals(sortBy)) {
-            posts = postRepository.findByStatusOrderByCommentCountDesc(status);
+            posts = postRepository.findByStatusOrderByCommentCountDesc(visibleStatus);
         } else {
-            posts = postRepository.findByStatusOrderByCreatedAtDesc(status);
+            posts = postRepository.findByStatusOrderByCreatedAtDesc(visibleStatus);
         }
 
         if (limit != null && limit > 0) {
@@ -114,7 +118,7 @@ public class PostService {
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("slug"))
         );
 
-        Page<Post> result = postRepository.findByStatus(status, pageable);
+        Page<Post> result = postRepository.findByStatus("active", pageable);
 
         return new PagedResponse<>(
                 toResponses(result.getContent()),
@@ -127,6 +131,16 @@ public class PostService {
         );
     }
 
+    private boolean isOwner(UUID ownerId, String viewerEmail) {
+        if (viewerEmail == null) {
+            return false;
+        }
+
+        return userRepository.findByEmail(viewerEmail)
+                .map(viewer -> viewer.getId().equals(ownerId))
+                .orElse(false);
+    }
+
     private void assertOwnership(Post post, String userEmail) {
         User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -136,7 +150,7 @@ public class PostService {
         }
     }
 
-    public List<PostResponse> getPostsByUser(UUID userId, String sortBy) {
+    public List<PostResponse> getPostsByUser(UUID userId, String sortBy, String viewerEmail) {
         List<Post> posts;
 
         if ("most_liked".equals(sortBy)) {
@@ -145,6 +159,12 @@ public class PostService {
             posts = postRepository.findByUserIdOrderByCommentCountDesc(userId);
         } else {
             posts = postRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        }
+
+        if (!isOwner(userId, viewerEmail)) {
+            posts = posts.stream()
+                    .filter(post -> "active".equals(post.getStatus()))
+                    .toList();
         }
 
         return toResponses(posts);

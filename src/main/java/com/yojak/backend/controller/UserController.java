@@ -43,7 +43,9 @@ public class UserController {
     @GetMapping("/{userId}/posts")
     public ResponseEntity<List<PostResponse>> getPostsByUser(
             @PathVariable UUID userId,
-            @RequestParam(required = false, defaultValue = "recent") String sortBy) {
-        return ResponseEntity.ok(postService.getPostsByUser(userId, sortBy));
+            @RequestParam(required = false, defaultValue = "recent") String sortBy,
+            Authentication authentication) {
+        String viewerEmail = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(postService.getPostsByUser(userId, sortBy, viewerEmail));
     }
 }

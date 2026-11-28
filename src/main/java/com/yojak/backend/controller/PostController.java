@@ -44,8 +44,9 @@ public class PostController {
     }
 
     @GetMapping("/{slug}")
-    public ResponseEntity<PostResponse> getPost(@PathVariable String slug) {
-        return ResponseEntity.ok(postService.getPost(slug));
+    public ResponseEntity<PostResponse> getPost(@PathVariable String slug, Authentication authentication) {
+        String viewerEmail = authentication != null ? authentication.getName() : null;
+        return ResponseEntity.ok(postService.getPost(slug, viewerEmail));
     }
 
     @GetMapping
