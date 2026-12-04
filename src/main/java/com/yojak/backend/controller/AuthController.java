@@ -1,11 +1,14 @@
 package com.yojak.backend.controller;
 
 import com.yojak.backend.dto.*;
+import com.yojak.backend.security.AuthCookieService;
 import com.yojak.backend.service.AuthService;
 import com.yojak.backend.service.SignupVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +23,16 @@ public class AuthController {
     private final AuthService authService;
     private final SignupVerificationService signupVerificationService;
     private final PasswordResetService passwordResetService;
+    private final AuthCookieService authCookieService;
+
+    // Puts the JWT into an HttpOnly cookie and removes it from the JSON body
+    private ResponseEntity<AuthResponse> withAuthCookie(AuthResponse auth) {
+        ResponseCookie cookie = authCookieService.create(auth.getToken());
+        auth.setToken(null);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body(auth);
+    }
 
     @PostMapping("/signup")
     public ResponseEntity<SignupPendingResponse> signup(@Valid @RequestBody SignupRequest request) {
@@ -28,7 +41,7 @@ public class AuthController {
 
     @PostMapping("/verify-otp")
     public ResponseEntity<AuthResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseEntity.ok(signupVerificationService.verify(request));
+        return withAuthCookie(signupVerificationService.verify(request));
     }
 
     @PostMapping("/resend-otp")
@@ -38,7 +51,14 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+        return withAuthCookie(authService.login(request));
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout() {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, authCookieService.clear().toString())
+                .body(Map.of("message", "Logged out"));
     }
 
     @GetMapping("/me")
